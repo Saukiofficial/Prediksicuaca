@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Prediksi Cuaca - Decision Tree</title>
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+            transition: background 0.8s ease;
+        }
+
+        /* --- BACKGROUND ANIMATION CONTAINER --- */
+        .weather-animation {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+            border-radius: 20px;
+        }
+
+        /* Rain Effect */
+        .rain {
+            position: absolute;
+            width: 2px;
+            background: linear-gradient(to bottom, transparent, rgba(100, 150, 255, 0.8), rgba(100, 150, 255, 0.6));
+            animation: rainfall linear infinite;
+            top: -100px;
+            box-shadow: 0 0 3px rgba(100, 150, 255, 0.5);
+        }
+        @keyframes rainfall {
+            to { transform: translateY(120vh); }
+        }
+
+        /* Sun Ray Effect */
+        .sun-ray {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 100vmax;
+            background: linear-gradient(transparent, rgba(255, 255, 200, 0.4), transparent);
+            transform-origin: top center;
+            opacity: 0;
+            animation: ray-rotate 20s linear infinite;
+        }
+        @keyframes ray-rotate {
+            0% { transform: translate(-50%, -50%) rotate(0deg); opacity: 0.3; }
+            50% { opacity: 0.6; }
+            100% { transform: translate(-50%, -50%) rotate(360deg); opacity: 0.3; }
+        }
+
+        /* --- MAIN LAYOUT --- */
+        .main-container {
+            position: relative;
+            z-index: 10;
+            max-width: 1600px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 380px 1fr 380px;
+            grid-template-rows: auto 1fr;
+            gap: 20px;
+            height: calc(100vh - 40px);
+        }
+
+        /* Header spans all 3 columns */
+        .header-section {
+            grid-column: 1 / 4;
+            text-align: center;
+        }
+
+        /* Left Column - Form */
+        .left-column {
+            grid-column: 1;
+            grid-row: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+        }
+
+        /* Center Column - Result */
+        .center-column {
+            grid-column: 2;
+            grid-row: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Right Column - Info Cards */
+        .right-column {
+            grid-column: 3;
+            grid-row: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+        }
+
+        /* Glassmorphism Card Style */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            padding: 25px;
+            transition: all 0.4s ease;
+        }
+
+        .glass-card-compact {
+            padding: 18px;
+        }
+
+        .header-title { 
+            font-size: 2.5rem; 
+            font-weight: 800; 
+            color: #1a202c; 
+            margin-bottom: 8px;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        
+        .header-subtitle { 
+            color: #4a5568; 
+            font-size: 1.1rem;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.05);
+        }
+
+        /* Badge Akurasi */
+        .badge-accuracy {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(102, 126, 234, 0.15);
+            backdrop-filter: blur(10px);
+            color: #667eea;
+            padding: 8px 16px;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            margin-bottom: 12px;
+        }
+
+        /* Form Section */
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        /* Form Inputs */
+        .form-label { 
+            font-weight: 600; 
+            color: #2d3748; 
+            margin-bottom: 8px; 
+            font-size: 0.9rem; 
+        }
+        
+        .input-group-custom { 
+            position: relative; 
+            margin-bottom: 18px; 
+        }
+        
+        .input-icon { 
+            position: absolute; 
+            left: 16px; 
+            top: 50%; 
+            transform: translateY(-50%); 
+            color: #a0aec0; 
+            font-size: 1rem; 
+        }
+        
+        .form-control-custom {
+            width: 100%;
+            padding: 14px 16px 14px 48px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            transition: all 0.3s;
+            background: #f8fafc;
+        }
+        
+        .form-control-custom:focus { 
+            outline: none; 
+            border-color: #667eea; 
+            background: white; 
+        }
+
+        .btn-predict {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            color: #2d3748;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1.05rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        
+        .btn-predict:hover { 
+            transform: translateY(-2px); 
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+            border-color: #cbd5e0;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        }
+        
+        .btn-predict:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Info Box Styles */
+        .info-box-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid rgba(102, 126, 234, 0.2);
+        }
+        
+        .info-box-content {
+            font-size: 0.8rem;
+            color: #4a5568;
+            line-height: 1.7;
+        }
+        
+        .info-box-row {
+            margin-bottom: 8px;
+            padding-left: 10px;
+            border-left: 3px solid rgba(102, 126, 234, 0.3);
+        }
+        
+        .info-label {
+            font-weight: 600;
+            color: #2d3748;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        /* Reference Grid */
+        .reference-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .reference-item {
+            background: rgba(102, 126, 234, 0.08);
+            padding: 10px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 0.8rem;
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            transition: all 0.3s;
+        }
+
+        .reference-item:hover {
+            background: rgba(102, 126, 234, 0.15);
+            transform: translateY(-2px);
+        }
+        
+        .reference-item .emoji {
+            font-size: 1.4rem;
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        /* --- RESULT SECTION --- */
+        .result-card-large {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .weather-icon-large { 
+            font-size: 8rem; 
+            margin-bottom: 20px; 
+            animation: bounce 3s infinite ease-in-out;
+            position: relative;
+            z-index: 10;
+            line-height: 1;
+        }
+        
+        @keyframes bounce { 
+            0%, 100% { transform: translateY(0); } 
+            50% { transform: translateY(-15px); } 
+        }
+
+        .result-title { 
+            text-transform: uppercase; 
+            letter-spacing: 2px; 
+            font-weight: 600; 
+            opacity: 0.8; 
+            margin-bottom: 8px; 
+            font-size: 0.95rem;
+            position: relative;
+            z-index: 10;
+        }
+        
+        .result-value { 
+            font-size: 3rem; 
+            font-weight: 800; 
+            margin-bottom: 15px; 
+            line-height: 1.2;
+            position: relative;
+            z-index: 10;
+        }
+        
+        .result-desc { 
+            font-size: 1.05rem; 
+            opacity: 0.9; 
+            margin-bottom: 35px; 
+            max-width: 90%;
+            position: relative;
+            z-index: 10;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            width: 100%;
+            max-width: 500px;
+            background: rgba(255, 255, 255, 0.3);
+            padding: 20px;
+            border-radius: 20px;
+            position: relative;
+            z-index: 10;
+        }
+        
+        .detail-item { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+        }
+        
+        .detail-item i { 
+            font-size: 1.5rem; 
+            opacity: 0.8; 
+            margin-bottom: 5px; 
+        }
+        
+        .detail-value { 
+            font-weight: 700; 
+            font-size: 1.1rem; 
+        }
+        
+        .detail-label {
+            font-size: 0.8rem;
+            opacity: 0.8;
+            margin-bottom: 2px;
+        }
+
+        /* Gradients */
+        .success-gradient { 
+            background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%); 
+            color: #1a5c45; 
+        }
+        .info-gradient { 
+            background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); 
+            color: #1a455c; 
+        }
+        .warning-gradient { 
+            background: linear-gradient(135deg, #fccb90 0%, #d57eeb 100%); 
+            color: #5c3a1a; 
+        }
+        .danger-gradient { 
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); 
+            color: #5c1a1a; 
+        }
+        .dark-gradient { 
+            background: linear-gradient(135deg, #434343 0%, #000000 100%); 
+            color: #ffffff; 
+        }
+        .secondary-gradient { 
+            background: linear-gradient(135deg, #e8eaf6 0%, #c5cae9 100%); 
+            color: #3f51b5; 
+        }
+
+        /* Scrollbar Styling */
+        .left-column::-webkit-scrollbar,
+        .right-column::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .left-column::-webkit-scrollbar-track,
+        .right-column::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        
+        .left-column::-webkit-scrollbar-thumb,
+        .right-column::-webkit-scrollbar-thumb {
+            background: rgba(102, 126, 234, 0.5);
+            border-radius: 10px;
+        }
+
+        /* Responsive */
+        @media (max-width: 1400px) {
+            .main-container { 
+                grid-template-columns: 350px 1fr 350px;
+            }
+        }
+
+        @media (max-width: 1200px) {
+            .main-container { 
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto auto auto;
+                height: auto;
+            }
+            .header-section {
+                grid-column: 1;
+            }
+            .left-column,
+            .center-column,
+            .right-column {
+                grid-column: 1;
+                overflow-y: visible;
+            }
+            .left-column {
+                grid-row: 2;
+            }
+            .center-column {
+                grid-row: 3;
+            }
+            .right-column {
+                grid-row: 4;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container-fluid">
+        <div class="main-container">
+            
+            <!-- HEADER SECTION (TOP CENTER) -->
+            <div class="header-section">
+                <div class="badge-accuracy">
+                    <i class="fas fa-check-circle"></i>
+                    <span>Akurasi Model: {{ accuracy }}%</span>
+                </div>
+                <h1 class="header-title">Prediksi Cuaca</h1>
+                <p class="header-subtitle">Klasifikasi Cuaca Harian Kota Semarang</p>
+            </div>
+
+            <!-- LEFT COLUMN - FORM INPUT -->
+            <div class="left-column">
+                <div class="glass-card">
+                    <div class="section-title">
+                        <i class="fas fa-keyboard"></i>
+                        Input Data Cuaca
+                    </div>
+
+                    <form method="POST" action="/">
+                        <!-- Input Curah Hujan -->
+                        <div class="mb-3">
+                            <label class="form-label">Curah Hujan (mm)</label>
+                            <div class="input-group-custom">
+                                <input type="number" step="0.1" name="hujan_input" class="form-control-custom" 
+                                       placeholder="0.0" value="{{ v_rr }}" required>
+                                <i class="fas fa-cloud-showers-heavy input-icon"></i>
+                            </div>
+                        </div>
+
+                        <!-- Input Kelembapan -->
+                        <div class="mb-3">
+                            <label class="form-label">Kelembapan Rata-rata (%)</label>
+                            <div class="input-group-custom">
+                                <input type="number" step="0.1" name="lembab_input" class="form-control-custom" 
+                                       placeholder="80" value="{{ v_rh }}" required>
+                                <i class="fas fa-tint input-icon"></i>
+                            </div>
+                        </div>
+
+                        <!-- Input Penyinaran -->
+                        <div class="mb-3">
+                            <label class="form-label">Lama Penyinaran (Jam)</label>
+                            <div class="input-group-custom">
+                                <input type="number" step="0.1" name="sinar_input" class="form-control-custom" 
+                                       placeholder="5.0" value="{{ v_ss }}" required>
+                                <i class="fas fa-sun input-icon"></i>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-predict">
+                            <i class="fas fa-search me-2"></i> Analisis Sekarang
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- CENTER COLUMN - RESULT -->
+            <div class="center-column">
+                {% if hasil_prediksi %}
+                <div class="glass-card result-card-large {{ warna_box }}">
+                    <!-- Animasi Latar Belakang di dalam card -->
+                    <div class="weather-animation" id="weatherAnim"></div>
+                    
+                    <!-- Ikon Utama -->
+                    <div class="weather-icon-large" id="weatherIconDisplay">
+                        <!-- Icon akan diisi oleh JavaScript -->
+                    </div>
+                    
+                    <!-- Teks Hasil -->
+                    <div class="result-title">Status Cuaca</div>
+                    <div class="result-value">{{ hasil_prediksi }}</div>
+                    <p class="result-desc">{{ pesan_saran }}</p>
+
+                    <!-- Detail Data Input -->
+                    <div class="details-grid">
+                        <div class="detail-item">
+                            <i class="fas fa-cloud-rain"></i>
+                            <div>
+                                <div class="detail-label">Hujan</div>
+                                <div class="detail-value">{{ v_rr }} mm</div>
+                            </div>
+                        </div>
+                        <div class="detail-item">
+                            <i class="fas fa-tint"></i>
+                            <div>
+                                <div class="detail-label">Kelembapan</div>
+                                <div class="detail-value">{{ v_rh }}%</div>
+                            </div>
+                        </div>
+                        <div class="detail-item">
+                            <i class="fas fa-sun"></i>
+                            <div>
+                                <div class="detail-label">Sinar</div>
+                                <div class="detail-value">{{ v_ss }} jam</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <!-- Placeholder jika belum ada prediksi -->
+                <div class="glass-card result-card-large" style="color: #6c757d;">
+                    <div class="weather-icon-large" style="opacity: 0.3;">
+                        📊
+                    </div>
+                    <h3>Menunggu Data</h3>
+                    <p style="opacity: 0.7;">Silakan masukkan data pada form di samping untuk memulai prediksi.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- RIGHT COLUMN - INFO CARDS -->
+            <div class="right-column">
+                
+                <!-- STATUS MODEL CARD -->
+                <div class="glass-card glass-card-compact">
+                    <div class="info-box-title">
+                        <i class="fas fa-database"></i>
+                        Status Model
+                    </div>
+                    <div class="info-box-content">
+                        <div class="info-box-row">
+                            <span class="info-label">ALGORITMA</span>
+                            Decision Tree (CART)
+                        </div>
+                        <div class="info-box-row">
+                            <span class="info-label">FITUR INPUT</span>
+                            RR (Curah Hujan), RH_AVG (Kelembapan), SS (Penyinaran)
+                        </div>
+                        <div class="info-box-row">
+                            <span class="info-label">STATUS PELATIHAN</span>
+                            Data Latih di Google Colab (2021-2024)
+                        </div>
+                    </div>
+                </div>
+
+                <!-- REFERENSI KATEGORI CARD -->
+                <div class="glass-card glass-card-compact">
+                    <div class="info-box-title">
+                        <i class="fas fa-book"></i>
+                        Referensi Kategori (BMKG)
+                    </div>
+                    <div class="reference-grid">
+                        <div class="reference-item">
+                            <span class="emoji">☀️</span>
+                            <div><strong>0 mm</strong></div>
+                            <div>Cerah</div>
+                        </div>
+                        <div class="reference-item">
+                            <span class="emoji">☁️</span>
+                            <div><strong>&lt;20 mm</strong></div>
+                            <div>Ringan</div>
+                        </div>
+                        <div class="reference-item">
+                            <span class="emoji">🌧️</span>
+                            <div><strong>21-50 mm</strong></div>
+                            <div>Sedang</div>
+                        </div>
+                        <div class="reference-item">
+                            <span class="emoji">⛈️</span>
+                            <div><strong>51-100 mm</strong></div>
+                            <div>Lebat</div>
+                        </div>
+                        <div class="reference-item">
+                            <span class="emoji">🌊</span>
+                            <div><strong>101-150 mm</strong></div>
+                            <div>Sangat Lebat</div>
+                        </div>
+                        <div class="reference-item">
+                            <span class="emoji">🌪️</span>
+                            <div><strong>&gt;150 mm</strong></div>
+                            <div>Ekstrem</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT ANIMASI ONLY -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- MAPPING EMOJI BERDASARKAN HASIL PREDIKSI ---
+            const weatherStatus = "{{ hasil_prediksi }}";
+            const iconDisplay = document.getElementById('weatherIconDisplay');
+            
+            if (iconDisplay && weatherStatus && weatherStatus !== 'None') {
+                let emoji = '📊'; // Default
+                
+                // Mapping sesuai kategori
+                if (weatherStatus.includes('Cerah') || weatherStatus === 'Cerah') {
+                    emoji = '☀️';
+                } else if (weatherStatus.includes('Ringan')) {
+                    emoji = '☁️';
+                } else if (weatherStatus.includes('Sedang')) {
+                    emoji = '🌧️';
+                } else if (weatherStatus.includes('Lebat') && !weatherStatus.includes('Sangat')) {
+                    emoji = '⛈️';
+                } else if (weatherStatus.includes('Sangat')) {
+                    emoji = '🌊';
+                } else if (weatherStatus.includes('Ekstrem')) {
+                    emoji = '🌪️';
+                }
+                
+                iconDisplay.textContent = emoji;
+            }
+            
+            // --- LOGIKA ANIMASI CUACA ---
+            const container = document.getElementById('weatherAnim');
+
+            if (!weatherStatus || weatherStatus === 'None') return;
+
+            // Logika Hujan
+            if (weatherStatus.includes("Hujan") || weatherStatus.includes("Ekstrem")) {
+                let rainCount = 50; 
+                if (weatherStatus.includes("Sedang")) rainCount = 100;
+                if (weatherStatus.includes("Lebat") || weatherStatus.includes("Ekstrem")) rainCount = 200;
+
+                for (let i = 0; i < rainCount; i++) {
+                    const drop = document.createElement('div');
+                    drop.className = 'rain';
+                    drop.style.left = Math.random() * 100 + '%';
+                    drop.style.animationDuration = (Math.random() * 0.5 + 0.5) + 's';
+                    drop.style.animationDelay = Math.random() * 2 + 's';
+                    drop.style.height = (Math.random() * 20 + 10) + 'px';
+                    container.appendChild(drop);
+                }
+            }
+
+            // Logika Cerah
+            else if (weatherStatus.includes("Cerah")) {
+                for (let i = 0; i < 12; i++) {
+                    const ray = document.createElement('div');
+                    ray.className = 'sun-ray';
+                    ray.style.transform = `translate(-50%, -50%) rotate(${i * 30}deg)`;
+                    ray.style.animationDelay = (i * -0.5) + 's';
+                    container.appendChild(ray);
+                }
+            }
+        });
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
